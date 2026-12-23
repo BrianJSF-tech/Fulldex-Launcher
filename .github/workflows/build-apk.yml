@@ -18,6 +18,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Descargar compilador LLVM 18 oficial para el móvil
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p app/src/main/assets
+          echo "Descargando pocket-native.apk de v0.7.1..."
+          gh release download v0.7.1 --repo whovian64/pocket-native --pattern "pocket-native.apk" --dir "$RUNNER_TEMP" || \
+          gh release download --repo whovian64/pocket-native --pattern "pocket-native.apk" --dir "$RUNNER_TEMP"
+
+          echo "Extrayendo compilador C (LLVM 18) hacia assets/..."
+          unzip -q -o "$RUNNER_TEMP/pocket-native.apk" "assets/llvm-18.1.8-android.tar.zst" -d "$RUNNER_TEMP/extracted_assets"
+          cp "$RUNNER_TEMP/extracted_assets/assets/llvm-18.1.8-android.tar.zst" app/src/main/assets/
+          ls -lh app/src/main/assets/
+
       - name: Clonar y parchear Pocket Native
         run: |
           rm -rf pn-src
@@ -61,7 +75,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Compilar APK Debug ARM64 Todo-en-Uno (Hito 3A)
+      - name: Compilar APK Debug ARM64 Todo-en-Uno con Compilador C
         run: gradle :app:assembleDebug --no-daemon
 
       - name: Subir APK listo para instalar
