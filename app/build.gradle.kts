@@ -9,10 +9,10 @@ android {
 
     defaultConfig {
         applicationId = "com.fulldex.launcher"
-        minSdk = 26
+        minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1-hito1"
+        versionCode = 2
+        versionName = "0.3-hito3a"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -28,6 +28,12 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
         }
     }
 

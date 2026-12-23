@@ -18,11 +18,6 @@ import android.widget.Toast
 class MainActivity : Activity() {
     companion object {
         private const val REQ_PICK_ROM = 1001
-        private const val PKG_POCKET_NATIVE = "io.github.pocketnative"
-        private const val PKG_MELONDS = "me.magnum.melonds"
-        private const val PKG_WATERMELON = "me.magnum.melondualds"
-        private const val PKG_WATERMELON_PLAY = "me.magnum.melondualds.playstore"
-        private const val PKG_EMERALD_RECOMP = "com.mstan.emeraldrecomp"
     }
 
     private lateinit var romListContainer: LinearLayout
@@ -47,32 +42,32 @@ class MainActivity : Activity() {
             setTextColor(Color.parseColor("#F5F7FF"))
         })
         col.addView(TextView(this).apply {
-            text = "Hito 2 • Biblioteca Real + Editor Battle Merge"
-            textSize = 13f
+            text = "Hito 3A • 3DS Pocket Native INTEGRADO (parche phone.rs + 2GB shaders)"
+            textSize = 12f
             setTextColor(Color.parseColor("#8FA3D0"))
             setPadding(0, dp(4), 0, dp(16))
         })
 
-        // Estado de motores instalados
-        val melonPkg = findInstalledMelonDs()
-        val hasPn = isInstalled(PKG_POCKET_NATIVE)
-        val hasGba = isInstalled(PKG_EMERALD_RECOMP)
-        val statusText = buildString {
-            append(if (hasPn) "● 3DS Pocket Native: Instalado\n" else "○ 3DS Pocket Native: No instalado\n")
-            append(if (melonPkg != null) "● DS $melonPkg: Instalado\n" else "○ DS melonDS/WatermelonDS: No instalado\n")
-            append(if (hasGba) "● GBA EmeraldRecomp: Instalado" else "○ GBA EmeraldRecomp: No instalado")
-        }
-        col.addView(statusCard(statusText))
+        // Estado de motores internos (.so dentro de este mismo APK)
+        col.addView(statusCard(
+            "● 3DS Pocket Native (.so): INTEGRADO + parcheado\n" +
+            "○ DS Emulador (NooDS .so): siguiente (Hito 3B)\n" +
+            "○ GBA gbarecomp (.so): siguiente (Hito 3C)"
+        ))
 
-        // Tarjeta 3DS + Editor Battle Merge
+        // Tarjeta 3DS Pocket Native INTEGRADO + Battle Merge Editor
         col.addView(consoleCard(
-            badge = "3DS • BATTLE MERGE & POCKET NATIVE",
+            badge = "3DS • POCKET NATIVE (INTEGRADO)",
             color = "#E03A4E",
-            desc = "Abre el editor interactivo para mover y escalar los botones de combate (Luchar/Bolsa/Team/Huir) con recorte de fondo y guardado automatico.",
-            btnText = "Abrir Editor Battle Merge",
-            onClick = { startActivity(Intent(this, BattleDemoActivity::class.java)) },
-            extraBtnText = if (hasPn) "Abrir Pocket Native" else null,
-            extraOnClick = { launchPackage(PKG_POCKET_NATIVE, "Pocket Native") }
+            desc = "Abre Pocket Native compilado ADENTRO de este APK: CPUs lentas en modo Warned (Build anyway) y shaders LARGEST en 2 GB.",
+            btnText = "Abrir 3DS (Pocket Native)",
+            onClick = {
+                startActivity(Intent(this, io.github.pocketnative.Launcher::class.java))
+            },
+            extraBtnText = "Editor Battle Merge (Demo)",
+            extraOnClick = {
+                startActivity(Intent(this, BattleDemoActivity::class.java))
+            }
         ))
 
         // Tarjeta Biblioteca Real
@@ -112,21 +107,6 @@ class MainActivity : Activity() {
         }
         libCard.addView(romListContainer)
         col.addView(libCard)
-
-        // Tarjeta GBA gbarecomp
-        col.addView(consoleCard(
-            badge = "GBA • GBARECOMP",
-            color = "#2AA86B",
-            desc = "Soporte para ports estaticos gbarecomp (ej. EmeraldRecomp). Los juegos .gba agregados arriba se muestran en tu biblioteca.",
-            btnText = if (hasGba) "Abrir EmeraldRecomp" else "Abrir melonDS / Apps",
-            onClick = {
-                if (hasGba) launchPackage(PKG_EMERALD_RECOMP, "EmeraldRecomp")
-                else if (melonPkg != null) launchPackage(melonPkg, "melonDS")
-                else Toast.makeText(this, "Instala EmeraldRecomp o melonDS para lanzar juegos.", Toast.LENGTH_LONG).show()
-            },
-            extraBtnText = null,
-            extraOnClick = null
-        ))
 
         renderRomList()
         scroll.addView(col)
@@ -221,7 +201,7 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQ_PICK_ROM)
     }
 
-    @Deprecated("Usado para evitar dependencia AndroidX")
+    @Deprecated("Sin dependencia AndroidX")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_PICK_ROM && resultCode == RESULT_OK) {
@@ -307,7 +287,14 @@ class MainActivity : Activity() {
                     setColor(Color.parseColor(color))
                     cornerRadius = dp(8).toFloat()
                 }
-                setOnClickListener { launchRom(entry) }
+                setOnClickListener {
+                    when (entry.system) {
+                        "3DS" -> startActivity(Intent(this@MainActivity, io.github.pocketnative.Launcher::class.java))
+                        "NDS" -> Toast.makeText(this@MainActivity, "Core interno DS (NooDS .so) entra en el Hito 3B.", Toast.LENGTH_SHORT).show()
+                        "GBA" -> Toast.makeText(this@MainActivity, "Core gbarecomp (.so) entra en el Hito 3C.", Toast.LENGTH_SHORT).show()
+                        else -> Toast.makeText(this@MainActivity, "Formato no reconocido.", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
 
             val btnDel = Button(this).apply {
@@ -328,60 +315,6 @@ class MainActivity : Activity() {
             row.addView(btnDel)
             romListContainer.addView(row)
         }
-    }
-
-    private fun launchRom(entry: RomEntry) {
-        val uri = Uri.parse(entry.uriString)
-        when (entry.system) {
-            "NDS" -> {
-                val pkg = findInstalledMelonDs()
-                if (pkg == null) {
-                    Toast.makeText(this, "Instala melonDS-android o WatermelonDS primero.", Toast.LENGTH_LONG).show()
-                    return
-                }
-                try {
-                    val action = if (pkg == PKG_MELONDS) Intent.ACTION_VIEW else "$pkg.LAUNCH_ROM"
-                    val intent = Intent(action).apply {
-                        setClassName(pkg, "me.magnum.melonds.ui.emulator.EmulatorActivity")
-                        data = uri
-                        putExtra("uri", uri.toString())
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    startActivity(intent)
-                } catch (_: Exception) {
-                    Toast.makeText(this, "Asegurate de haber escaneado la carpeta de ROMs dentro de melonDS.", Toast.LENGTH_LONG).show()
-                }
-            }
-            "3DS" -> {
-                if (isInstalled(PKG_POCKET_NATIVE)) {
-                    launchPackage(PKG_POCKET_NATIVE, "Pocket Native")
-                } else {
-                    startActivity(Intent(this, BattleDemoActivity::class.java))
-                }
-            }
-            "GBA" -> {
-                if (isInstalled(PKG_EMERALD_RECOMP)) {
-                    launchPackage(PKG_EMERALD_RECOMP, "EmeraldRecomp")
-                } else {
-                    Toast.makeText(this, "Instala EmeraldRecomp u otro port gbarecomp para jugar.", Toast.LENGTH_LONG).show()
-                }
-            }
-            else -> Toast.makeText(this, "Formato no reconocido.", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun findInstalledMelonDs(): String? {
-        return listOf(PKG_MELONDS, PKG_WATERMELON, PKG_WATERMELON_PLAY).firstOrNull { isInstalled(it) }
-    }
-
-    private fun isInstalled(pkg: String): Boolean {
-        return packageManager.getLaunchIntentForPackage(pkg) != null
-    }
-
-    private fun launchPackage(pkg: String, label: String) {
-        val intent = packageManager.getLaunchIntentForPackage(pkg)
-        if (intent != null) startActivity(intent)
-        else Toast.makeText(this, "$label no esta instalado.", Toast.LENGTH_SHORT).show()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

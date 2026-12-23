@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar codigo
+      - name: Descargar Fulldex Launcher
         uses: actions/checkout@v4
 
       - name: Instalar JDK 17
@@ -17,6 +17,80 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Clonar y parchear Pocket Native (phone.rs -> Warned, shaders.rs -> 2GB)
+        run: |
+          git clone --depth 1 https://github.com/whovian64/pocket-native.git "$RUNNER_TEMP/pn"
+          python3 - << 'PY'
+          import os, pathlib
+
+          pn = pathlib.Path(os.environ["RUNNER_TEMP"]) / "pn"
+
+          # 1. Parchear phone.rs para que CPUs lentas sean Tier::Warned ("Build anyway")
+          phone_path = pn / "recompiler/src/phone.rs"
+          src = phone_path.read_text()
+          old_cpu = """    let cpu = match known {
+        Some(Tier::Fine) => Tier::Fine,
+        _ if unknown => Tier::Warned,
+        Some(tier) => tier,
+        None => Tier::Warned,
+    };"""
+          new_cpu = """    let cpu = match known {
+        Some(Tier::Fine) => Tier::Fine,
+        _ => Tier::Warned,
+    };"""
+          assert old_cpu in src, "No se encontro el bloque cpu en phone.rs"
+          src = src.replace(old_cpu, new_cpu, 1)
+
+          old_why = '} else if tier == Tier::Warned {'
+          new_why = '} else if tier == Tier::Warned && cpu == Tier::Warned && known.is_some() {\n        "this phone\'s processor is slower, building a big game takes long — you can still try".to_owned()\n    } else if tier == Tier::Warned {'
+          if old_why in src:
+              src = src.replace(old_why, new_why, 1)
+
+          phone_path.write_text(src)
+          print("[PATCH OK] phone.rs actualizado: CPUs lentas -> Tier::Warned")
+
+          # 2. Confirmar que shaders.rs tiene LARGEST en 2 GB (2 << 30)
+          shaders_path = pn / "recompiler/src/shaders.rs"
+          sh = shaders_path.read_text()
+          if "const LARGEST: u64 = 2 << 30;" in sh:
+              print("[CHECK OK] shaders.rs ya tiene LARGEST = 2 << 30 (2 GB)")
+          else:
+              import re
+              sh2, n = re.subn(r"const LARGEST: u64 = [^;]+;", "const LARGEST: u64 = 2 << 30;", sh, count=1)
+              assert n == 1, "No se encontro LARGEST en shaders.rs"
+              shaders_path.write_text(sh2)
+              print("[PATCH OK] shaders.rs actualizado: LARGEST = 2 << 30 (2 GB)")
+          PY
+
+      - name: Preparar Rust para aarch64-linux-android
+        run: rustup target add aarch64-linux-android
+
+      - name: Cache de Rust (compilaciones futuras rapidas)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ runner.temp }}/pn
+
+      - name: Compilar libpocketnative.so (ARM64)
+        working-directory: ${{ runner.temp }}/pn
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_HOME/ndk/27.0.12077973}"
+          bin="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android30-clang"
+          export CC_aarch64_linux_android="$bin/aarch64-linux-android30-clang"
+          export AR_aarch64_linux_android="$bin/llvm-ar"
+          cargo build --release --locked --target aarch64-linux-android -p pocket-native-android
+
+      - name: Integrar libpocketnative.so y clases Java dentro del APK
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp "$RUNNER_TEMP/pn/target/aarch64-linux-android/release/libpocketnative.so" \
+             app/src/main/jniLibs/arm64-v8a/libpocketnative.so
+          mkdir -p app/src/main/java/io/github/pocketnative
+          cp "$RUNNER_TEMP/pn/android/app/java/io/github/pocketnative/"*.java \
+             app/src/main/java/io/github/pocketnative/
+          ls -lh app/src/main/jniLibs/arm64-v8a/
+          ls -la app/src/main/java/io/github/pocketnative/
 
       - name: Instalar Android 35, NDK 27 y CMake
         run: |
@@ -32,7 +106,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Compilar APK Debug ARM64
+      - name: Compilar APK Debug ARM64 Todo-en-Uno (Hito 3A)
         run: gradle :app:assembleDebug --no-daemon
 
       - name: Subir APK listo para instalar

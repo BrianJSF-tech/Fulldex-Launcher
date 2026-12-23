@@ -2,21 +2,27 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature
-        android:glEsVersion="0x00030000"
+        android:glEsVersion="0x00030001"
         android:required="true" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
-    <queries>
-        <package android:name="io.github.pocketnative" />
-        <package android:name="me.magnum.melonds" />
-        <package android:name="me.magnum.melondualds" />
-        <package android:name="me.magnum.melondualds.playstore" />
-        <package android:name="com.mstan.emeraldrecomp" />
-        <package android:name="com.retroarch" />
-        <package android:name="com.retroarch.aarch64" />
-    </queries>
+    <!-- Permisos para Pocket Native integrado (recompilacion en el movil y wireless local) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <application
         android:label="FullDex Launcher"
+        android:hasCode="true"
+        android:extractNativeLibs="false"
+        android:isGame="true"
+        android:appCategory="game"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
@@ -34,6 +40,31 @@
             android:exported="false"
             android:screenOrientation="landscape"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+
+        <!-- Pocket Native (3DS) integrado dentro del mismo APK -->
+        <activity
+            android:name="io.github.pocketnative.Launcher"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <activity
+            android:name="io.github.pocketnative.Game"
+            android:exported="false"
+            android:process=":game"
+            android:taskAffinity="com.fulldex.launcher.game"
+            android:resizeableActivity="false"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
+            <meta-data android:name="android.app.lib_name" android:value="pocketnative" />
+        </activity>
+
+        <service
+            android:name="io.github.pocketnative.Builder"
+            android:exported="false"
+            android:process=":builder"
+            android:foregroundServiceType="dataSync" />
 
     </application>
 </manifest>
