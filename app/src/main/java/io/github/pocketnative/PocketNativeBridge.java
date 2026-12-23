@@ -38,4 +38,10 @@ public final class PocketNativeBridge {
             Drivers.choose(context, name);
         } catch (IOException ignored) {}
     }
+
+    public static void useRenderer(Context context, String renderer) {
+        try {
+            Drivers.useRenderer(context, renderer);
+        } catch (IOException ignored) {}
+    }
 }
