@@ -522,7 +522,7 @@ class MainActivity : Activity() {
             prefs.edit().putString("renderer", choice).apply()
             try {
                 // Configura en settings.toml a través de la API oficial de Drivers
-                io.github.pocketnative.Drivers.useRenderer(this, choice)
+                io.github.pocketnative.PocketNativeBridge.useRenderer(this, choice)
                 Toast.makeText(this, "Motor grafico cambiado a: ${choice.uppercase()}", Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {}
         })
