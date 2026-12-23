@@ -157,6 +157,16 @@ class MainActivity : Activity() {
         }
     }
 
+    // ================= ENCONTRAR JUEGOS 3DS COMPILADOS =================
+    private fun findCompiled3dsGame(): File? {
+        val rootDir = getExternalFilesDir(null) ?: filesDir
+        val gamesFolder = PocketNativeBridge.getGamesFolder(rootDir)
+        if (!gamesFolder.isDirectory) return null
+        val list = gamesFolder.listFiles() ?: return null
+        // Busca cualquier carpeta de juego válida (ignora temporales que empiezan con punto)
+        return list.firstOrNull { it.isDirectory && !it.name.startsWith(".") }
+    }
+
     // ================= PESTAÑA 1: JUEGOS =================
     private fun renderGamesTab() {
         val scroll = ScrollView(this)
@@ -177,6 +187,48 @@ class MainActivity : Activity() {
         }
         col.addView(addBtn)
 
+        val compiledGame = findCompiled3dsGame()
+
+        // Banner si hay un juego ya compilado listo para jugar
+        if (compiledGame != null) {
+            val banner = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#152C1D"))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), Color.parseColor("#34C759"))
+                }
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+            }
+            banner.addView(TextView(this).apply {
+                text = "✓ JUEGO 3DS COMPILADO LISTO"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#34C759"))
+            })
+            banner.addView(TextView(this).apply {
+                text = "Carpeta: ${compiledGame.name}"
+                textSize = 13f
+                setTextColor(Color.WHITE)
+            })
+
+            val btnLaunch = Button(this).apply {
+                text = "▶ INICIAR JUEGO (3DS POCKET NATIVE)"
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#34C759"))
+                    cornerRadius = dp(10).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+                setOnClickListener { launch3dsGame(compiledGame) }
+            }
+            banner.addView(btnLaunch)
+            col.addView(banner)
+        }
+
+        // Corregido: Si roms está vacío, muestra el texto solo. Si NO está vacío, solo muestra las tarjetas
         if (roms.isEmpty()) {
             col.addView(TextView(this).apply {
                 text = "\n\nTu Pokédex de juegos esta vacia.\nToca el boton rojo para seleccionar un juego desde tu telefono."
@@ -185,16 +237,15 @@ class MainActivity : Activity() {
                 setTextColor(Color.parseColor("#7A8A9E"))
             })
         } else {
-            val listHeader = TextView(this).apply {
+            col.addView(TextView(this).apply {
                 text = "\nBIBLIOTECA DETECTADA (${roms.size})"
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.parseColor("#38B6FF"))
-            }
-            col.addView(listHeader)
+            })
 
             for ((pos, rom) in roms.withIndex()) {
-                col.addView(createRomCard(pos, rom))
+                col.addView(createRomCard(pos, rom, compiledGame))
             }
         }
 
@@ -202,7 +253,7 @@ class MainActivity : Activity() {
         contentFrame.addView(scroll)
     }
 
-    private fun createRomCard(pos: Int, rom: RomEntry): View {
+    private fun createRomCard(pos: Int, rom: RomEntry, compiledGame: File?): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -211,7 +262,7 @@ class MainActivity : Activity() {
                 setColor(Color.parseColor("#151D2A"))
                 cornerRadius = dp(14).toFloat()
                 val strokeColor = when (rom.system) {
-                    "3DS" -> "#D62839"
+                    "3DS" -> if (compiledGame != null) "#34C759" else "#D62839"
                     "NDS" -> "#38B6FF"
                     "GBA" -> "#34C759"
                     else -> "#555F73"
@@ -256,22 +307,22 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
         })
         info.addView(TextView(this).apply {
-            text = "Sistema: ${rom.system}"
+            text = if (rom.system == "3DS" && compiledGame != null) "Sistema: 3DS (¡Compilado!)" else "Sistema: ${rom.system}"
             textSize = 11f
-            setTextColor(Color.parseColor("#8E9DB2"))
+            setTextColor(if (rom.system == "3DS" && compiledGame != null) Color.parseColor("#34C759") else Color.parseColor("#8E9DB2"))
         })
         card.addView(info)
 
         val btnAction = Button(this).apply {
-            text = if (rom.system == "3DS") "JUGAR / BUILD" else "JUGAR"
+            text = if (rom.system == "3DS" && compiledGame != null) "JUGAR" else if (rom.system == "3DS") "BUILD" else "JUGAR"
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#223048"))
+                setColor(if (rom.system == "3DS" && compiledGame != null) Color.parseColor("#2E7D32") else Color.parseColor("#223048"))
                 cornerRadius = dp(10).toFloat()
             }
-            setOnClickListener { handleGameAction(rom) }
+            setOnClickListener { handleGameAction(rom, compiledGame) }
         }
         card.addView(btnAction)
 
@@ -291,17 +342,11 @@ class MainActivity : Activity() {
         return card
     }
 
-    private fun handleGameAction(rom: RomEntry) {
+    private fun handleGameAction(rom: RomEntry, compiledGame: File?) {
         when (rom.system) {
             "3DS" -> {
-                val rootDir = getExternalFilesDir(null) ?: filesDir
-                val gamesFolder = PocketNativeBridge.getGamesFolder(rootDir)
-                val baseName = rom.name.replace(".3ds", "").replace(".cia", "")
-                val isBuilt = gamesFolder.isDirectory && gamesFolder.listFiles()?.any { it.isDirectory && it.name.contains(baseName) } == true
-
-                if (isBuilt) {
-                    val targetGame = gamesFolder.listFiles()!!.first { it.isDirectory }
-                    launch3dsGame(targetGame)
+                if (compiledGame != null) {
+                    launch3dsGame(compiledGame)
                 } else {
                     switchTab(1)
                     Toast.makeText(this, "Seleccionado para compilar: ${rom.name}", Toast.LENGTH_SHORT).show()
@@ -371,16 +416,13 @@ class MainActivity : Activity() {
         })
         col.addView(diagCard)
 
-        // Selección de ROMs 3DS disponibles (nombre corregido: roms3ds)
         val roms3ds = roms.filter { it.system == "3DS" }
-        val romStatus = TextView(this).apply {
+        col.addView(TextView(this).apply {
             text = "\nROMs 3DS listas para compilar: ${roms3ds.size}"
             textSize = 13f
             setTextColor(Color.WHITE)
-        }
-        col.addView(romStatus)
+        })
 
-        // Botón principal de compilación con tu requerimiento: BUILD ANYWAY
         val btnBuild = Button(this).apply {
             text = if (tier == "fine") "INICIAR COMPILACION NATIVA" else "⚡ COMPILAR DE TODOS MODOS (BUILD ANYWAY)"
             typeface = Typeface.DEFAULT_BOLD
@@ -397,7 +439,6 @@ class MainActivity : Activity() {
         }
         col.addView(btnBuild)
 
-        // Log y progreso
         val logBox = TextView(this).apply {
             text = "\n[LOG DE COMPILACION]\n$buildLogText"
             textSize = 11f
@@ -431,7 +472,7 @@ class MainActivity : Activity() {
                 } else if (resultCode == 3) { // FINISHED
                     buildLogText += "¡Compilacion completada con exito! Juegos listos: $built\n"
                     isBuilding = false
-                    Toast.makeText(this@MainActivity, "Juego compilado listo para jugar!", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "¡Juego compilado listo! Ve a la pestaña Juegos para jugar.", Toast.LENGTH_LONG).show()
                 } else {
                     buildLogText += "Progreso de recompilacion...\n"
                 }
@@ -450,7 +491,7 @@ class MainActivity : Activity() {
         startForegroundService(buildIntent)
     }
 
-    // ================= PESTAÑA 3: AJUSTES =================
+    // ================= PESTAÑA 3: AJUSTES (SECCIONES SEPARADAS) =================
     private fun renderSettingsTab() {
         val scroll = ScrollView(this)
         val col = LinearLayout(this).apply {
@@ -459,27 +500,32 @@ class MainActivity : Activity() {
         }
 
         col.addView(TextView(this).apply {
-            text = "CONFIGURACION FULLDEX & POCKET NATIVE"
-            textSize = 15f
+            text = "CENTRO DE AJUSTES FULLDEX"
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#38B6FF"))
         })
 
-        // Botón Battle Merge Editor
-        val btnMerge = Button(this).apply {
-            text = "🎮 ABRIR EDITOR TACTIL BATTLE MERGE"
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#E03A4E"))
-                cornerRadius = dp(12).toFloat()
-            }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }
-            setOnClickListener { startActivity(Intent(this@MainActivity, BattleDemoActivity::class.java)) }
-        }
-        col.addView(btnMerge)
-
         val prefs = getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+
+        // ---------------- SECCIÓN 1: 3DS POCKET NATIVE ----------------
+        col.addView(createSectionHeader("AJUSTES DE NINTENDO 3DS (POCKET NATIVE)", "#D62839"))
+
+        // Opción OpenGL ES / Vulkan (oficial de Pocket Native v0.7.1)
+        val currentRenderer = prefs.getString("renderer", "vulkan") ?: "vulkan"
+        col.addView(createSettingSelector(
+            "Backend Grafico (Motor 3DS)",
+            arrayOf("Vulkan (Por defecto)", "OpenGL ES (GLES)"),
+            if (currentRenderer == "gles") 1 else 0
+        ) { pos ->
+            val choice = if (pos == 1) "gles" else "vulkan"
+            prefs.edit().putString("renderer", choice).apply()
+            try {
+                // Configura en settings.toml a través de la API oficial de Drivers
+                io.github.pocketnative.Drivers.useRenderer(this, choice)
+                Toast.makeText(this, "Motor grafico cambiado a: ${choice.uppercase()}", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {}
+        })
 
         // Selector Resolución
         col.addView(createSettingSelector(
@@ -492,7 +538,7 @@ class MainActivity : Activity() {
 
         // Selector Orientación
         col.addView(createSettingSelector(
-            "Orientacion de Pantalla",
+            "Orientacion de Pantalla 3DS",
             arrayOf("Auto (Sensor)", "Landscape (Horizontal)", "Portrait (Vertical)"),
             when (prefs.getString("orientation", "auto")) {
                 "landscape" -> 1
@@ -504,24 +550,60 @@ class MainActivity : Activity() {
             prefs.edit().putString("orientation", v).apply()
         })
 
-        // Lista de Drivers Vulkan detectados vía PocketNativeBridge
+        // Drivers Vulkan / Turnip
         val drivers = PocketNativeBridge.listDrivers(this)
-        col.addView(TextView(this).apply {
-            text = "\nDriver Grafico Vulkan:"
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-        })
         val driverNames = if (drivers.isNotEmpty()) drivers.toTypedArray() else arrayOf("Vulkan del Sistema", "Turnip Adreno")
         col.addView(createSettingSelector(
-            "Driver Activo",
+            "Driver Vulkan GPU",
             driverNames,
             0
         ) { pos ->
             PocketNativeBridge.chooseDriver(this, driverNames[pos])
         })
 
+        // ---------------- SECCIÓN 2: BATTLE MERGE POKÉMON ----------------
+        col.addView(createSectionHeader("PANTALLA & BATTLE MERGE (POKÉMON)", "#E03A4E"))
+        val btnMerge = Button(this).apply {
+            text = "🎮 ABRIR EDITOR TACTIL BATTLE MERGE"
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#E03A4E"))
+                cornerRadius = dp(12).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+            setOnClickListener { startActivity(Intent(this@MainActivity, BattleDemoActivity::class.java)) }
+        }
+        col.addView(btnMerge)
+
+        // ---------------- SECCIÓN 3: NINTENDO DS ----------------
+        col.addView(createSectionHeader("AJUSTES DE NINTENDO DS", "#38B6FF"))
+        col.addView(createSettingSelector(
+            "Renderizador 3D DS (Core NooDS)",
+            arrayOf("Software 3D (Preciso)", "Hardware OpenGL (Rapido)"),
+            0
+        ) { /* se guardará al activar NooDS */ })
+
+        // ---------------- SECCIÓN 4: GAME BOY ADVANCE ----------------
+        col.addView(createSectionHeader("AJUSTES DE GAME BOY ADVANCE (GBARECOMP)", "#34C759"))
+        col.addView(createSettingSelector(
+            "Filtro de Color GBA",
+            arrayOf("Color LCD Original", "Realce Saturado (Moderno)"),
+            0
+        ) { /* se guardará con gbarecomp */ })
+
         scroll.addView(col)
         contentFrame.addView(scroll)
+    }
+
+    private fun createSectionHeader(title: String, colorHex: String): View {
+        return TextView(this).apply {
+            text = "\n$title"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(colorHex))
+            setPadding(0, dp(10), 0, dp(4))
+        }
     }
 
     private fun createSettingSelector(title: String, options: Array<String>, current: Int, onSelect: (Int) -> Unit): View {
@@ -532,7 +614,7 @@ class MainActivity : Activity() {
                 setColor(Color.parseColor("#151D2A"))
                 cornerRadius = dp(12).toFloat()
             }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
         }
         box.addView(TextView(this).apply {
             text = title
@@ -573,7 +655,7 @@ class MainActivity : Activity() {
         col.addView(createCoreStatusCard(
             "NINTENDO 3DS",
             "Pocket Native (3dsrecomp + Zakuro)",
-            "Libreria libpocketnative.so compilada e integrada en el APK. Parche phone.rs activo y shaders LARGEST a 2GB.",
+            "Libreria libpocketnative.so compilada e integrada en el APK. Parche phone.rs activo, shaders LARGEST a 2GB y soporte Vulkan/GLES.",
             "#D62839",
             true
         ))
