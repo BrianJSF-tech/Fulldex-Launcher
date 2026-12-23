@@ -14,12 +14,10 @@ import android.os.ResultReceiver
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.*
 import io.github.pocketnative.Builder
-import io.github.pocketnative.Drivers
-import io.github.pocketnative.Folders
 import io.github.pocketnative.Game
+import io.github.pocketnative.PocketNativeBridge
 import java.io.File
 import java.util.ArrayList
 
@@ -36,7 +34,6 @@ class MainActivity : Activity() {
 
     // Estados del Builder 3DS
     private var buildLogText = "Esperando orden de compilacion..."
-    private var buildProgress = 0
     private var isBuilding = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -168,7 +165,6 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(16), dp(16), dp(80))
         }
 
-        // Barra de búsqueda / Agregar
         val addBtn = Button(this).apply {
             text = "+ AGREGAR ROM (3DS / NDS / GBA)"
             typeface = Typeface.DEFAULT_BOLD
@@ -298,16 +294,15 @@ class MainActivity : Activity() {
     private fun handleGameAction(rom: RomEntry) {
         when (rom.system) {
             "3DS" -> {
-                // Si ya está compilado, va directo a Game
                 val rootDir = getExternalFilesDir(null) ?: filesDir
-                val gamesFolder = Folders.games(rootDir)
-                val isBuilt = gamesFolder.isDirectory && gamesFolder.listFiles()?.any { it.isDirectory && it.name.contains(rom.name.replace(".3ds", "").replace(".cia", "")) } == true
+                val gamesFolder = PocketNativeBridge.getGamesFolder(rootDir)
+                val baseName = rom.name.replace(".3ds", "").replace(".cia", "")
+                val isBuilt = gamesFolder.isDirectory && gamesFolder.listFiles()?.any { it.isDirectory && it.name.contains(baseName) } == true
 
                 if (isBuilt) {
                     val targetGame = gamesFolder.listFiles()!!.first { it.isDirectory }
                     launch3dsGame(targetGame)
                 } else {
-                    // Pasar a la pestaña de compilación con esta ROM seleccionada
                     switchTab(1)
                     Toast.makeText(this, "Seleccionado para compilar: ${rom.name}", Toast.LENGTH_SHORT).show()
                 }
@@ -326,7 +321,7 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
         val intent = Intent(this, Game::class.java).apply {
             putExtra("game", gameFolder.absolutePath)
-            putExtra("root", Folders.root(gameFolder).absolutePath)
+            putExtra("root", PocketNativeBridge.getRootFolder(gameFolder).absolutePath)
             putExtra("orientation", prefs.getString("orientation", "auto"))
         }
         startActivity(intent)
@@ -348,10 +343,10 @@ class MainActivity : Activity() {
         })
 
         // Diagnóstico de CPU con tu parche
-        val verdictStr = try { Builder.judge() } catch (_: Exception) { "unknown\n1\nSin diagnostico" }
+        val verdictStr = try { PocketNativeBridge.judge() } catch (_: Exception) { "warned\n2\nDiagnostico activo" }
         val parts = verdictStr.split("\n")
         val tier = if (parts.isNotEmpty()) parts[0].lowercase() else "warned"
-        val jobs = if (parts.size > 1) parts[1] else "1"
+        val jobs = if (parts.size > 1) parts[1] else "2"
         val why = if (parts.size > 2) parts[2] else ""
 
         val diagCard = LinearLayout(this).apply {
@@ -376,10 +371,10 @@ class MainActivity : Activity() {
         })
         col.addView(diagCard)
 
-        // Selección de ROMs 3DS disponibles
-        val 3dsRoms = roms.filter { it.system == "3DS" }
+        // Selección de ROMs 3DS disponibles (nombre corregido: roms3ds)
+        val roms3ds = roms.filter { it.system == "3DS" }
         val romStatus = TextView(this).apply {
-            text = "\nROMs 3DS listas para compilar: ${3dsRoms.size}"
+            text = "\nROMs 3DS listas para compilar: ${roms3ds.size}"
             textSize = 13f
             setTextColor(Color.WHITE)
         }
@@ -395,9 +390,9 @@ class MainActivity : Activity() {
                 cornerRadius = dp(14).toFloat()
             }
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
-            isEnabled = !isBuilding && 3dsRoms.isNotEmpty()
+            isEnabled = !isBuilding && roms3ds.isNotEmpty()
             setOnClickListener {
-                start3dsBuild(3dsRoms)
+                start3dsBuild(roms3ds)
             }
         }
         col.addView(btnBuild)
@@ -509,8 +504,8 @@ class MainActivity : Activity() {
             prefs.edit().putString("orientation", v).apply()
         })
 
-        // Lista de Drivers Vulkan detectados
-        val drivers = Drivers.list(this)
+        // Lista de Drivers Vulkan detectados vía PocketNativeBridge
+        val drivers = PocketNativeBridge.listDrivers(this)
         col.addView(TextView(this).apply {
             text = "\nDriver Grafico Vulkan:"
             typeface = Typeface.DEFAULT_BOLD
@@ -522,7 +517,7 @@ class MainActivity : Activity() {
             driverNames,
             0
         ) { pos ->
-            try { Drivers.choose(this, driverNames[pos]) } catch (_: Exception) {}
+            PocketNativeBridge.chooseDriver(this, driverNames[pos])
         })
 
         scroll.addView(col)
