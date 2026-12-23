@@ -6,7 +6,13 @@
         android:required="true" />
 
     <queries>
+        <package android:name="io.github.pocketnative" />
         <package android:name="me.magnum.melonds" />
+        <package android:name="me.magnum.melondualds" />
+        <package android:name="me.magnum.melondualds.playstore" />
+        <package android:name="com.mstan.emeraldrecomp" />
+        <package android:name="com.retroarch" />
+        <package android:name="com.retroarch.aarch64" />
     </queries>
 
     <application

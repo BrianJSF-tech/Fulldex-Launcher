@@ -1,0 +1,49 @@
+{
+  "profiles": [
+    {
+      "id": "000400000011C400",
+      "name": "Pokemon Omega Ruby",
+      "system": "3DS",
+      "default_mode": "battle_merge",
+      "chroma_cut": 0.16,
+      "opacity": 0.90,
+      "battle_flag_addr": "0x00000000"
+    },
+    {
+      "id": "000400000011C500",
+      "name": "Pokemon Alpha Sapphire",
+      "system": "3DS",
+      "default_mode": "battle_merge",
+      "chroma_cut": 0.16,
+      "opacity": 0.90,
+      "battle_flag_addr": "0x00000000"
+    },
+    {
+      "id": "0004000000055D00",
+      "name": "Pokemon X",
+      "system": "3DS",
+      "default_mode": "battle_merge",
+      "chroma_cut": 0.18,
+      "opacity": 0.90,
+      "battle_flag_addr": "0x00000000"
+    },
+    {
+      "id": "0004000000164800",
+      "name": "Pokemon Sun",
+      "system": "3DS",
+      "default_mode": "battle_merge",
+      "chroma_cut": 0.14,
+      "opacity": 0.92,
+      "battle_flag_addr": "0x00000000"
+    },
+    {
+      "id": "NDS_POKEMON_DEFAULT",
+      "name": "Pokemon DS (Platinum/HGSS/BW2)",
+      "system": "NDS",
+      "default_mode": "battle_merge",
+      "chroma_cut": 0.12,
+      "opacity": 0.92,
+      "battle_flag_addr": "0x00000000"
+    }
+  ]
+}

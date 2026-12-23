@@ -22,12 +22,17 @@ class BattleMergeRenderer : GLSurfaceView.Renderer {
 
     @Volatile var mode = MODE_BATTLE_MERGE
     @Volatile var autoBattle = true
+    @Volatile var editHud = false
     @Volatile var overlayOpacity = 0.90f
     @Volatile var chromaCut = 0.16f
+    @Volatile var overlayCenterX = 0.50f
+    @Volatile var overlayCenterY = 0.75f
+    @Volatile var overlayScale = 0.52f
 
     @Volatile private var touching = false
     @Volatile private var touchX = 0f
     @Volatile private var touchY = 0f
+    @Volatile private var dragging = false
 
     private var program = 0
     private var topTex = 0
@@ -39,6 +44,7 @@ class BattleMergeRenderer : GLSurfaceView.Renderer {
     private var uBotRect = 0
     private var uOpacity = 0
     private var uChromaCut = 0
+    private var uShowBorder = 0
 
     private val topBuf: ByteBuffer = ByteBuffer.allocateDirect(TOP_W * TOP_H * 4).order(ByteOrder.nativeOrder())
     private val botBuf: ByteBuffer = ByteBuffer.allocateDirect(BOT_W * BOT_H * 4).order(ByteOrder.nativeOrder())
@@ -53,16 +59,40 @@ class BattleMergeRenderer : GLSurfaceView.Renderer {
         position(0)
     }
 
-    private val botRect = floatArrayOf(0.24f, 0.56f, 0.76f, 0.98f)
+    private val botRect = floatArrayOf(0.24f, 0.55f, 0.76f, 0.97f)
     private val topRect = floatArrayOf(0f, 0f, 1f, 1f)
 
-    fun updateTouch(down: Boolean, nx: Float, ny: Float) {
+    private fun computeMergeRect(out: FloatArray) {
+        val hw = (overlayScale * 0.5f).coerceIn(0.14f, 0.45f)
+        val hh = (overlayScale * 0.39f).coerceIn(0.11f, 0.42f)
+        val cx = overlayCenterX.coerceIn(hw, 1f - hw)
+        val cy = overlayCenterY.coerceIn(hh, 1f - hh)
+        out[0] = cx - hw
+        out[1] = cy - hh
+        out[2] = cx + hw
+        out[3] = cy + hh
+    }
+
+    fun updateTouch(down: Boolean, nx: Float, ny: Float, onHudMoved: (() -> Unit)? = null) {
         if (!down) {
             touching = false
+            dragging = false
             return
         }
-        val effectiveMode = currentEffectiveMode()
-        if (effectiveMode == MODE_FULLSCREEN) {
+
+        val eff = currentEffectiveMode()
+        if (editHud && eff == MODE_BATTLE_MERGE) {
+            touching = false
+            dragging = true
+            val hw = (overlayScale * 0.5f).coerceIn(0.14f, 0.45f)
+            val hh = (overlayScale * 0.39f).coerceIn(0.11f, 0.42f)
+            overlayCenterX = nx.coerceIn(hw, 1f - hw)
+            overlayCenterY = ny.coerceIn(hh, 1f - hh)
+            onHudMoved?.invoke()
+            return
+        }
+
+        if (eff == MODE_FULLSCREEN) {
             touching = false
             return
         }
@@ -77,6 +107,7 @@ class BattleMergeRenderer : GLSurfaceView.Renderer {
     }
 
     private fun currentEffectiveMode(): Int {
+        if (editHud) return MODE_BATTLE_MERGE
         if (autoBattle) {
             return if (NativeCore.readBattleFlag() == 1) MODE_BATTLE_MERGE else MODE_FULLSCREEN
         }
@@ -111,6 +142,7 @@ class BattleMergeRenderer : GLSurfaceView.Renderer {
             uniform vec4 uBotRect;
             uniform float uOpacity;
             uniform float uChromaCut;
+            uniform int uShowBorder;
 
             void main() {
                 vec4 outCol = vec4(0.05, 0.07, 0.12, 1.0);
@@ -140,6 +172,13 @@ class BattleMergeRenderer : GLSurfaceView.Renderer {
                         alpha *= smoothstep(uChromaCut * 0.5, uChromaCut * 1.3, dist);
                     }
                     outCol = mix(outCol, vec4(botCol.rgb, 1.0), alpha);
+
+                    if (uShowBorder == 1) {
+                        float edge = 0.015;
+                        if (bUv.x < edge || bUv.x > 1.0 - edge || bUv.y < edge || bUv.y > 1.0 - edge) {
+                            outCol = vec4(0.25, 0.90, 1.0, 1.0);
+                        }
+                    }
                 }
 
                 fragColor = outCol;
@@ -154,6 +193,7 @@ class BattleMergeRenderer : GLSurfaceView.Renderer {
         uBotRect = GLES30.glGetUniformLocation(program, "uBotRect")
         uOpacity = GLES30.glGetUniformLocation(program, "uOpacity")
         uChromaCut = GLES30.glGetUniformLocation(program, "uChromaCut")
+        uShowBorder = GLES30.glGetUniformLocation(program, "uShowBorder")
 
         val ids = IntArray(2)
         GLES30.glGenTextures(2, ids, 0)
@@ -198,7 +238,7 @@ class BattleMergeRenderer : GLSurfaceView.Renderer {
             botRect[0] = 0.56f; botRect[1] = 0.18f; botRect[2] = 0.98f; botRect[3] = 0.82f
         } else {
             topRect[0] = 0f; topRect[1] = 0f; topRect[2] = 1f; topRect[3] = 1f
-            botRect[0] = 0.24f; botRect[1] = 0.55f; botRect[2] = 0.76f; botRect[3] = 0.97f
+            computeMergeRect(botRect)
         }
 
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
@@ -217,6 +257,7 @@ class BattleMergeRenderer : GLSurfaceView.Renderer {
         GLES30.glUniform4fv(uBotRect, 1, botRect, 0)
         GLES30.glUniform1f(uOpacity, overlayOpacity)
         GLES30.glUniform1f(uChromaCut, chromaCut)
+        GLES30.glUniform1i(uShowBorder, if (editHud && effMode == MODE_BATTLE_MERGE) 1 else 0)
 
         quadBuf.position(0)
         GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 16, quadBuf)
