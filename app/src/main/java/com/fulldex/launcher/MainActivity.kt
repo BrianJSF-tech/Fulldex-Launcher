@@ -62,7 +62,7 @@ class MainActivity : Activity() {
             desc = "Abre Pocket Native compilado ADENTRO de este APK: CPUs lentas en modo Warned (Build anyway) y shaders LARGEST en 2 GB.",
             btnText = "Abrir 3DS (Pocket Native)",
             onClick = {
-                startActivity(Intent(this, io.github.pocketnative.Launcher::class.java))
+                startActivity(Intent().setClassName(this, "io.github.pocketnative.Launcher"))
             },
             extraBtnText = "Editor Battle Merge (Demo)",
             extraOnClick = {
@@ -289,7 +289,7 @@ class MainActivity : Activity() {
                 }
                 setOnClickListener {
                     when (entry.system) {
-                        "3DS" -> startActivity(Intent(this@MainActivity, io.github.pocketnative.Launcher::class.java))
+                        "3DS" -> startActivity(Intent().setClassName(this@MainActivity, "io.github.pocketnative.Launcher"))
                         "NDS" -> Toast.makeText(this@MainActivity, "Core interno DS (NooDS .so) entra en el Hito 3B.", Toast.LENGTH_SHORT).show()
                         "GBA" -> Toast.makeText(this@MainActivity, "Core gbarecomp (.so) entra en el Hito 3C.", Toast.LENGTH_SHORT).show()
                         else -> Toast.makeText(this@MainActivity, "Formato no reconocido.", Toast.LENGTH_SHORT).show()
