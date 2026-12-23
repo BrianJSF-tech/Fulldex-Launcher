@@ -18,6 +18,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Crear debug.keystore fijo para permitir actualizaciones sin desinstalar
+        run: |
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug, O=Android, C=US"
+
       - name: Descargar compilador LLVM 18 oficial para el móvil
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -30,7 +35,6 @@ jobs:
           echo "Extrayendo compilador C (LLVM 18) hacia assets/..."
           unzip -q -o "$RUNNER_TEMP/pocket-native.apk" "assets/llvm-18.1.8-android.tar.zst" -d "$RUNNER_TEMP/extracted_assets"
           cp "$RUNNER_TEMP/extracted_assets/assets/llvm-18.1.8-android.tar.zst" app/src/main/assets/
-          ls -lh app/src/main/assets/
 
       - name: Clonar y parchear Pocket Native
         run: |
@@ -58,8 +62,6 @@ jobs:
           mkdir -p app/src/main/java/io/github/pocketnative
           cp pn-src/android/app/java/io/github/pocketnative/*.java app/src/main/java/io/github/pocketnative/
           rm -rf pn-src
-          ls -lh app/src/main/jniLibs/arm64-v8a/
-          ls -la app/src/main/java/io/github/pocketnative/
 
       - name: Instalar Android 35, NDK 27 y CMake
         run: |
@@ -75,10 +77,10 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Compilar APK Debug ARM64 Todo-en-Uno con Compilador C
+      - name: Compilar APK Debug ARM64 con firma fija
         run: gradle :app:assembleDebug --no-daemon
 
-      - name: Subir APK listo para instalar
+      - name: Subir APK listo para actualizar encima
         uses: actions/upload-artifact@v4
         with:
           name: fulldex-launcher-arm64

@@ -11,8 +11,8 @@ android {
         applicationId = "com.fulldex.launcher"
         minSdk = 30
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.3-hito3a"
+        versionCode = 3
+        versionName = "0.4-updateable"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -21,6 +21,23 @@ android {
             cmake {
                 cppFlags += "-std=c++17 -O2"
             }
+        }
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            // Usar la keystore de debug estándar de Android para que las actualizaciones directas funcionen siempre
+            storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -44,11 +61,5 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
-    }
-
-    buildTypes {
-        getByName("debug") {
-            isDebuggable = true
-        }
     }
 }
