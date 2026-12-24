@@ -18,6 +18,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Clonar NooDS (Emulador DS C++)
+        run: |
+          git clone --depth 1 https://github.com/Hydr8gon/NooDS.git app/src/main/cpp/noods
+          rm -rf app/src/main/cpp/noods/.git
+
       - name: Crear debug.keystore fijo para permitir actualizaciones sin desinstalar
         run: |
           mkdir -p ~/.android
@@ -77,7 +82,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Compilar APK Debug ARM64 con firma fija
+      - name: Compilar APK Debug ARM64 Todo-en-Uno (Hito 3B)
         run: gradle :app:assembleDebug --no-daemon
 
       - name: Subir APK listo para actualizar encima
